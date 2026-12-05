@@ -42,6 +42,16 @@ It never touches stdin or stdout, reads no other file, uses no network
 and no randomness, and breaks score ties by game id, so two runs
 always write identical bytes.
 
+## Output validation
+
+Before writing the answer, the ranked list is checked against the
+answer rules: at most 10 ids, each a string, each appearing once, and
+each the id of an eligible game (under 25,000 visits) in this
+snapshot. The grader fails a test outright for an invalid answer, so
+a list that breaks any of these rules is never written: the program
+prints each violation to stderr as `ERROR: invalid answer: ...` and
+exits non-zero instead.
+
 ## Practice results (kit examples, official checker)
 
 - ex1: 1.0000, PASS (4 pts)
