@@ -33,6 +33,10 @@ ordinary week and ten in a viral one.
 The numbers below are plain fitted coefficients. The program is pure
 stdlib, reads nothing but its input file, uses no randomness, and
 breaks score ties by game id, so two runs always write identical bytes.
+Before writing, the ranked list is checked against the answer rules
+(at most 10 ids, each once, each an eligible game of the snapshot);
+a list that fails the check is reported on stderr and the run exits
+non-zero instead of writing a bad answer.
 """
 import json
 import math
@@ -195,6 +199,37 @@ def _week_drift(games):
     return late / max(1.0, early)
 
 
+def _validate_answer(ranked, snapshot):
+    """Check the ranked list against the answer rules; return violations.
+
+    The grader fails a test outright for an invalid answer (more than
+    10 ids, a repeated id, a non-string id, or an id that is not an
+    eligible game of this snapshot), so the list is checked here and
+    a bad answer is never written.
+    """
+    violations = []
+    if len(ranked) > 10:
+        violations.append("ranked list has %d ids, at most 10 allowed"
+                          % len(ranked))
+    seen = set()
+    by_id = {record["id"]: record for record in snapshot["games"]}
+    for gid in ranked:
+        if not isinstance(gid, str):
+            violations.append("ranked id %r is not a string" % (gid,))
+            continue
+        if gid in seen:
+            violations.append("ranked id %r appears more than once" % gid)
+        seen.add(gid)
+        record = by_id.get(gid)
+        if record is None:
+            violations.append("ranked id %r is not a game in this snapshot"
+                              % gid)
+        elif record["visits"] >= 25000:
+            violations.append("ranked id %r has %d visits, not eligible"
+                              % (gid, record["visits"]))
+    return violations
+
+
 def choose(snapshot):
     """Return the ranked list of game ids for one snapshot."""
     games = snapshot["games"]
@@ -230,6 +265,11 @@ def run(argv):
     with open(in_path, "r", encoding="utf-8") as handle:
         snapshot = json.load(handle)
     answer = {"ranked": choose(snapshot)}
+    violations = _validate_answer(answer["ranked"], snapshot)
+    if violations:
+        for problem in violations:
+            print("ERROR: invalid answer: %s" % problem, file=sys.stderr)
+        return 1
     parent = os.path.dirname(out_path)
     if parent:
         os.makedirs(parent, exist_ok=True)
